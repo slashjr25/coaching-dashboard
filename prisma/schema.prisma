@@ -1,0 +1,170 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SUPER_COACH
+  MASTER_COACH
+  COACH
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+}
+
+// Level assessment - determines who should complete the task
+enum TaskLevel {
+  STUDENT      // For regular students (COACH role) - assessed by Master Coach + Coach
+  COACH        // For Coach - assessed by Master Coach (higher difficulty)
+  MASTER_COACH // For Master Coach - assessed by Super Coach (highest difficulty)
+}
+
+model User {
+  id               String        @id
+  name             String
+  email            String
+  emailVerified    Boolean       @default(false)
+  role             Role          @default(COACH)
+  image            String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  sessions         Session[]
+  accounts         Account[]
+  materi           Materi[]      @relation("AuthorMateri")
+  submissions      Submission[]
+  approvals        Submission[]  @relation("TaskApproval")
+  coachAssignments MateriCoach[] @relation("CoachAssignment") // Materi where user is assigned as Coach
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id                   String   @id
+  expiresAt            DateTime
+  token                String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  ipAddress            String?
+  userAgent            String?
+  userId               String
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activeOrganizationId String?
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+model Materi {
+  id             String            @id @default(uuid())
+  title          String
+  description    String
+  category       String
+  pptUrl         String? // link file PPT / materi tambahan
+  authorId       String
+  author         User              @relation("AuthorMateri", fields: [authorId], references: [id], onDelete: Cascade)
+  tasks          Task[]
+  assignedCoaches MateriCoach[]    // Coach yang ditunjuk untuk materi ini
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @default(now()) @updatedAt
+}
+
+// Junction table for Materi-Coach assignment (many-to-many)
+model MateriCoach {
+  id         String   @id @default(uuid())
+  materiId   String
+  materi     Materi   @relation(fields: [materiId], references: [id], onDelete: Cascade)
+  coachId    String
+  coach      User     @relation("CoachAssignment", fields: [coachId], references: [id], onDelete: Cascade)
+  assignedAt DateTime @default(now())
+  assignedBy String   // ID of who assigned (Master Coach or Super Coach)
+
+  @@unique([materiId, coachId]) // One coach can only be assigned once per materi
+  @@map("materi_coach")
+}
+
+model Task {
+  id          String       @id @default(uuid())
+  materiId    String
+  materi      Materi       @relation(fields: [materiId], references: [id], onDelete: Cascade)
+  title       String
+  content     String // deskripsi / instruksi tugas
+  level       TaskLevel    @default(STUDENT) // Level kesulitan tugas
+  submissions Submission[]
+  createdAt   DateTime     @default(now())
+}
+
+model Submission {
+  id           String           @id @default(uuid())
+  taskId       String
+  task         Task             @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id])
+  status       SubmissionStatus @default(PENDING)
+  approvedById String?
+  approvedBy   User?            @relation("TaskApproval", fields: [approvedById], references: [id])
+  submittedAt  DateTime         @default(now())
+
+  // Grading Aspects
+  scorePemahaman      Int?
+  scoreSikap          Int?
+  scoreProblemSolving Int?
+}
+
+model TimelineItem {
+  id        String   @id @default(uuid())
+  year      Int
+  month     String
+  week      Int
+  items     String[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([year, month, week])
+  @@map("timeline_item")
+}

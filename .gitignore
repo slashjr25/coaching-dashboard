@@ -1,0 +1,44 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+/.next/
+/out/
+
+# production
+/build
+/dist
+
+# misc
+.DS_Store
+*.pem
+Thumbs.db
+*.log
+*.tsbuildinfo
+
+# IDEs
+.vscode/
+.idea/
+
+# env files
+.env*
+.env
+
+# vercel
+.vercel
+
+# typescript
+next-env.d.ts
+
+# prisma generated client
+/lib/generated/prisma
